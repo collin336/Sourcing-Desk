@@ -43955,6 +43955,11 @@ setInterval(loadEmptyLegsFromSheet, EL_REFRESH_MINUTES * 60 * 1000);
 // trip is planned, its own airport(s) auto-lock open and the route + closest matching
 // empty leg draw on top, without hiding anything else; other airports stay clickable. =====
 
+// CARTO's basemap tiles used to be free with no key at all, which is what the previous
+// version of this file assumed — CARTO has since started requiring a free API key for
+// use outside their own platform. Paste your key (from carto.com/basemaps/apikey) here:
+const CARTO_API_KEY = "cb1_5luy_1_84f78403eebc071b15b65e2e";
+
 // Leaflet + the marker-clustering plugin load on demand, the first time the map
 // actually needs them — never from a blocking <script> tag in <head>, so a slow or
 // unreachable CDN can only ever affect the map itself, never the rest of the page
@@ -44117,8 +44122,11 @@ async function ensureMiniMap(container){
   miniMap = L.map(container, {
     center: [39.5, -98.5], zoom: 4, minZoom: 3, maxZoom: 13, worldCopyJump:false
   });
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    subdomains: 'abcd', maxZoom: 19,
+  if(!CARTO_API_KEY || CARTO_API_KEY.indexOf('PASTE_') === 0){
+    throw new Error('no CARTO API key configured yet');
+  }
+  L.tileLayer(`https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png?key=${encodeURIComponent(CARTO_API_KEY)}`, {
+    maxZoom: 19,
     attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
   }).addTo(miniMap);
 
@@ -44193,7 +44201,9 @@ async function renderMiniMap(){
       await ensureMiniMap(canvas);
       setTimeout(()=> miniMap && miniMap.invalidateSize(), 60);
     } catch(err){
-      canvas.innerHTML = `<div class="empty-note">Map unavailable right now (couldn't load the mapping library).</div>`;
+      canvas.innerHTML = (err && err.message === 'no CARTO API key configured yet')
+        ? `<div class="empty-note">Map tiles need a free CARTO API key — get one at carto.com/basemaps/apikey, then paste it into CARTO_API_KEY near the top of the map code.</div>`
+        : `<div class="empty-note">Map unavailable right now (couldn't load the mapping library).</div>`;
       return;
     }
   }
